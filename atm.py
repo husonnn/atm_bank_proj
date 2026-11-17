@@ -6,6 +6,8 @@
 import sys
 import argparse     # https://docs.python.org/3/library/argparse.html
 import socket       # https://docs.python.org/3/library/socket.html
+import cryptography as crypt
+import money as mon
 from os import _exit as quit
 
 def main():

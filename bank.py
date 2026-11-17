@@ -6,6 +6,8 @@
 import sys
 import argparse
 import socket
+import cryptography as crypt
+import money as mon
 from os import _exit as quit
 
 def main():
