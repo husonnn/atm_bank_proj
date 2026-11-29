@@ -5,6 +5,7 @@
 
 import sys
 import argparse
+import ipaddress
 import socket
 import cryptography as crypt
 import money as mon
@@ -13,8 +14,43 @@ from os import _exit as quit
 def main():
     # TODO: parse arguments (see example in atm.py)
     parser = argparse.ArgumentParser()
-    parser.add_argument('-p', help="port number")
-    parser.add_argument('-s', help="auth file (required)")
+    parser.add_argument('-p', help="port number", type=int)
+    parser.add_argument('-i', type=str)
+    parser.add_argument('-s', help="auth file")
+    parser.add_argument('-c', help="card file")
+
+    args = parser.parse_args()
+
+    # Now, sanitize the inputs
+    # Port sanitization
+    if args.p:
+        if args.p > 65535 or args.p < 1024:
+            raise ValueError(255)
+    else:
+        args.p = 3000
+
+    # IP sanitization
+    if args.i:
+        try:
+            ipaddress.ip_address(args.i)
+        except ValueError:
+            raise ValueError(255)
+        except ZeroDivisionError:
+            raise ValueError(255)
+    else:
+        args.i = "127.0.0.1"
+
+    # Auth File
+    if args.s:
+        try:
+            with open(args.s, "w") as file:
+                file.close()
+        except FileNotFoundError:
+            raise ValueError(255)
+    else:
+        args.g = "bank.auth"
+
+
 
     # Set up socket
     serv_sock = socket.socket(
@@ -25,7 +61,7 @@ def main():
 
     # Bind to socket and start listening
     # TODO: replace the hardcoded port with command line arguments
-    serv_sock.bind(('127.0.0.1', 3000))
+    serv_sock.bind((args.i, args.p))
     serv_sock.listen(10) # argument determines max number of queued connections
 
     # Main loop: accept a connection, receive, send
