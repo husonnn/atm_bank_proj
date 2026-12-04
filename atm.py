@@ -7,14 +7,11 @@ import sys
 import argparse     # https://docs.python.org/3/library/argparse.html
 import socket       # https://docs.python.org/3/library/socket.html
 import ipaddress
-import cryptography as crypt
 import os
 import json
 import helper 
-from helper import create_auth_file, make_context, send_msg, recv_exact, recv_msg
+from helper import create_auth_file, make_context, send_msg, recv_exact, recv_msg, format_amount, EditedArgParser, parse_amount
 from os import _exit as quit
-import sys, os, json, socket, ipaddress
-from helper import make_context, send_msg, recv_msg, parse_amount, EditedArgParser
 
 def main():
     p = EditedArgParser()
@@ -63,7 +60,9 @@ def main():
     if not isinstance(response, dict) or not response.get("ok"):
         sys.exit(255)
 
-    if request["op"] == "new":                              # only now write the card
+
+    # only now write the card
+    if request["op"] == "new":                              
         try:
             fd = os.open(args.c, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
@@ -71,7 +70,14 @@ def main():
         except OSError:
             sys.exit(255)
 
-    print(json.dumps(response), flush=True)                 # match your spec's output format
+    out = {"account": response["account"]}
+    for key in ("initial_balance", "deposit", "withdraw", "balance"):
+        if key in response:
+            out[key] = response[key]
+
+    # format the return
+    parts = [f'"{k}":{format_amount(v) if k != "account" else json.dumps(v)}' for k, v in out.items()]
+    print("{" + ",".join(parts) + "}", flush=True)
 
 if __name__ == "__main__":
     main()

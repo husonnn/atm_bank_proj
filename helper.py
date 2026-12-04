@@ -67,3 +67,6 @@ def parse_amount(s):
 class EditedArgParser(argparse.ArgumentParser):   # add "import argparse" at the top
     def error(self, message):
         sys.exit(255)  
+
+def format_amount(cents):
+    return f"{cents // 100}.{cents % 100:02d}"

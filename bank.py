@@ -13,7 +13,6 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes
 import datetime
-import money as mon
 from helper import create_auth_file, make_context
 from os import _exit as quit
 import sys, socket, ipaddress, os, json, hashlib, hmac
