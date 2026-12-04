@@ -4,6 +4,13 @@ from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+
+STRICT_AMOUNTS = False
+
+AMOUNT = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{2})" if STRICT_AMOUNTS
+                    else r"(0|[1-9][0-9]*)(\.[0-9]{1,2})?")
+
+
 def create_auth_file(path):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "bank-auth")])
@@ -57,14 +64,16 @@ def recv_msg(sock):
 def send_msg(sock, payload: bytes):
     sock.sendall(struct.pack("!I", len(payload)) + payload)
 
-def parse_amount(s):
-    """'10.50' -> 1050 (integer cents). Adjust the rules to match your spec."""
-    if not re.fullmatch(r"(0|[1-9][0-9]*)\.[0-9]{2}", s):
-        raise ValueError("bad amount")
-    whole, frac = s.split(".")
-    return int(whole) * 100 + int(frac)
+def parse_amount(s):                                  
+    m = AMOUNT.fullmatch(s)
+    if not m: raise ValueError
+    whole = int(m.group(1))                            
+    frac = (m.group(2) or ".")[1:].ljust(2, "0")      
+    cents = whole * 100 + int(frac)
+    if cents > 429496729599: raise ValueError       
+    return cents
 
-class EditedArgParser(argparse.ArgumentParser):   # add "import argparse" at the top
+class EditedArgParser(argparse.ArgumentParser):  
     def error(self, message):
         sys.exit(255)  
 
