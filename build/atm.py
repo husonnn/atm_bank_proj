@@ -72,7 +72,8 @@ def main():
                 request.update(op="balance", card=secret)
     except (ValueError, OSError):
         sys.exit(255)
-
+    
+    # tls
     ctx = make_context(args.s, server=False)
     try:
         with socket.create_connection((args.i, args.p), timeout=10) as sock:

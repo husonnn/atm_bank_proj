@@ -1,0 +1,4 @@
+created self signed cert and used tls using the ssl library.
+used rsa to generate priv key.
+used sha256 hashing to hash the priv key.
+used owner perms to restrict access.
