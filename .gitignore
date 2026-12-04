@@ -6,3 +6,6 @@
 
 # dont include pycache
 *.py[cod]
+
+# deont include DS_Store
+*.DS_Store
