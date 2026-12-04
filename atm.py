@@ -9,6 +9,10 @@ import socket       # https://docs.python.org/3/library/socket.html
 import ipaddress
 import cryptography as crypt
 import money as mon
+import os
+import json
+import helper 
+from helper import create_auth_file, make_context, send_msg, recv_exact, recv_msg
 from os import _exit as quit
 
 
@@ -28,6 +32,10 @@ def main():
     parser.add_argument("-s", help="authorization file")
     parser.add_argument("-i", help="ip address", type=str)
     parser.add_argument("-c", help="card file")
+    parser.add_argument("-n", type=float, help="create account with this balance")
+    parser.add_argument("-d", type=float, help="deposit amount")
+    parser.add_argument("-w", type=float, help="withdraw amount")
+    parser.add_argument("-g", action="store_true", help="get balance")
     # TODO: add more arguments (check out the argparse docs)
     
     args = parser.parse_args()
@@ -37,66 +45,44 @@ def main():
     if len(args.a) > 122 or len(args.a) < 1:
         raise ValueError(255)
 
-    # Port sanitization
-    if args.p:
-        if args.p > 65535 or args.p < 1024:
-            raise ValueError(255)
-    else:
-        args.p = 3000
-
     # IP sanitization
-    if args.i:
-        try:
-            ipaddress.ip_address(args.i)
-        except ValueError:
-            raise ValueError(255)
-        except ZeroDivisionError:
-            raise ValueError(255)
+    ipaddress.ip_address(args.i)
+    if not os.path.exists(args.s):
+        sys.exit(255)
+    if args.c is None:
+        args.c = args.a + ".card" 
+
+    request = {"account": args.a}
+
+    if args.n is not None:
+        # new account: create the card file locally with a random secret
+        secret = os.urandom(32).hex()
+        fd = os.open(args.c, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secret)
+        request.update(op="new", amount=args.n, card=secret)
     else:
-        args.i = "127.0.0.1"
+        with open(args.c) as f:
+            secret = f.read().strip()
+        if args.d is not None:
+            request.update(op="deposit", amount=args.d, card=secret)
+        elif args.w is not None:
+            request.update(op="withdraw", amount=args.w, card=secret)
+        elif args.g:
+            request.update(op="balance", card=secret)
+        else:
+            sys.exit(255)
+    ctx = make_context(args.s, server=False)
 
-    # Auth file sanitization
-    if args.s:
-        try:
-            with open(args.s, "w") as file:
-                file.close()
-        except FileNotFoundError:
-            raise ValueError(255)
-    else:
-        args.g = "bank.auth"
+    try:
+        with socket.create_connection((args.i, args.p), timeout=10) as sock:
+            with ctx.wrap_socket(sock) as ssock:      # TLS handshake here
+                send_msg(ssock, json.dumps(request).encode())
+                response = json.loads(recv_msg(ssock))
+    except Exception:
+        sys.exit(63)                                   # check your spec's exit code for network errors
 
-    # Card file sanitization
-    if args.c == None:
-        args.c = args.a + ".card"
-    
-
-
-    # Create a client TCP socket
-    client_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-    # Connect to the server
-    # TODO: replace the hardcoded IP and port with command line arguments
-    client_sock.connect((args.i, args.p))
-
-
-    # Send/receive some data
-    # TODO: do something more interesting than send 'Hello world!'!
-    # Note that Python's send and recv methods expect bytes! check out encode + decode methods
-    client_sock.sendall(b'Hello world!')
-    client_sock.shutdown(socket.SHUT_WR)
-
-    chunks = []
-    while True:
-        data = client_sock.recv(2048)
-        if not data:
-            break
-        chunks.append(data)
-    print('Received', repr(b''.join(chunks)))
-
-    # Disconnect from the server:
-    client_sock.close()
-
-
+    print(json.dumps(response), flush=True)            # match the output format your spec requires
 
 if __name__ == "__main__":
     main()

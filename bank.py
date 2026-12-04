@@ -8,7 +8,14 @@ import argparse
 import ipaddress
 import socket
 import cryptography as crypt
+from cryptography import rsa
+from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.x509.oid import NameOID
+from cryptography.hazmat.primitives import hashes
+import datetime
 import money as mon
+from helper import create_auth_file, make_context
 from os import _exit as quit
 
 def main():
@@ -21,7 +28,10 @@ def main():
 
     args = parser.parse_args()
 
+    #
     # Now, sanitize the inputs
+    #
+
     # Port sanitization
     if args.p:
         if args.p > 65535 or args.p < 1024:
@@ -48,9 +58,17 @@ def main():
         except FileNotFoundError:
             raise ValueError(255)
     else:
-        args.g = "bank.auth"
+        args.s = "bank.auth"
 
 
+    try:
+        create_auth_file(args.s)
+    except FileExistsError:
+        print("auth file already exists", file=sys.stderr)
+        sys.exit(255)
+
+    print("created")
+    ctx = make_context(args.s, server=True)
 
     # Set up socket
     serv_sock = socket.socket(
@@ -59,30 +77,31 @@ def main():
         proto=0              # choose the default protocol: TCP for AF_INET + SOCK_STREAM
     )
 
-    # Bind to socket and start listening
-    # TODO: replace the hardcoded port with command line arguments
+    # start listening
+    serv_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     serv_sock.bind((args.i, args.p))
     serv_sock.listen(10) # argument determines max number of queued connections
 
     # Main loop: accept a connection, receive, send
     while True:
         # accept a new connection from the backlog queue
-        client_sock, client_addr = serv_sock.accept()
-        print(f"client address: {client_addr}")
+        conn, client_addr = serv_sock.accept()
+        conn.settimeout(10)
 
-        # message loop
-        # TODO: do something more interesting than echo data back!
+        try:
+            client_sock = ctx.wrap_socket(conn, server_side=True)
+        except OSError:
+            conn.close()
+            continue
 
-        chunks = []
-        while(True):
-            #Note: Python's send and recv methods expect bytes! check out encode + decode methods
-            data = client_sock.recv(2048)
-            if not data:
-                break
-            chunks.append(data)
-
-        client_sock.sendall(b''.join(chunks))
-        client_sock.close()
+        with client_sock:
+            try:
+                data = client_sock.recv(2048)
+                text = data.decode("utf-8")
+                client_sock.sendall(data)
+                
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":
