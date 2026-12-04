@@ -1,6 +1,6 @@
-[
-  {"input": ["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-n", "10.30"]},
-  {"input": ["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-w", "2000.00"]},
-  {"input": ["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-n", "20.00"]},
-  {"input": ["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-g"]}
+[ 
+	{"input":["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-n", "10.30"],"base64":false}, 
+	{"input":["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-d", "5.00"]}, 
+	{"input":["-p", "%PORT%", "-i", "%IP%", "-a", "ted", "-g"]},
+	{"input":["LXA=", "JVBPUlQl", "LWk=", "JUlQJQ==", "LWE=", "dGVk", "LWc="],"base64":true} 
 ]
