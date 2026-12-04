@@ -8,7 +8,6 @@ import argparse
 import ipaddress
 import socket
 import cryptography as crypt
-from cryptography import rsa
 from cryptography.hazmat.primitives import serialization
 from cryptography import x509
 from cryptography.x509.oid import NameOID
@@ -17,92 +16,80 @@ import datetime
 import money as mon
 from helper import create_auth_file, make_context
 from os import _exit as quit
+import sys, socket, ipaddress, os, json, hashlib, hmac
+from helper import (create_auth_file, make_context, send_msg, recv_msg,
+                    EditedArgParser)
+
+accounts = {}   # name -> {"hash": sha256 hex of card secret, "balance": int cents}
+
+def handle_request(sock):
+    req = json.loads(recv_msg(sock))
+    if not isinstance(req, dict): raise ValueError
+    acct, op, card = req.get("account"), req.get("op"), req.get("card")
+    if not isinstance(acct, str) or not isinstance(card, str) or len(card) != 64:
+        raise ValueError
+    card_hash = hashlib.sha256(card.encode()).hexdigest()
+    amount = req.get("amount")
+    if op != "balance":
+        if type(amount) is not int or amount < 0: raise ValueError
+
+    resp = {"ok": False}
+    if op == "new":
+        if acct not in accounts:                    # (also enforce your spec's minimum balance)
+            accounts[acct] = {"hash": card_hash, "balance": amount}
+            resp = {"ok": True, "account": acct, "initial_balance": amount}
+    else:
+        a = accounts.get(acct)
+        if a and hmac.compare_digest(a["hash"], card_hash):
+            if op == "deposit" and amount > 0:
+                a["balance"] += amount
+                resp = {"ok": True, "account": acct, "deposit": amount}
+            elif op == "withdraw" and 0 < amount <= a["balance"]:
+                a["balance"] -= amount
+                resp = {"ok": True, "account": acct, "withdraw": amount}
+            elif op == "balance":
+                resp = {"ok": True, "account": acct, "balance": a["balance"]}
+    send_msg(sock, json.dumps(resp).encode())
 
 def main():
-    # TODO: parse arguments (see example in atm.py)
-    parser = argparse.ArgumentParser()
-    parser.add_argument('-p', help="port number", type=int)
-    parser.add_argument('-i', type=str)
-    parser.add_argument('-s', help="auth file")
-    parser.add_argument('-c', help="card file")
+    p = EditedArgParser()
+    p.add_argument("-p", type=int, default=3000)
+    p.add_argument("-i", default="127.0.0.1")
+    p.add_argument("-s", default="bank.auth")
+    p.add_argument("-c")
+    args = p.parse_args()
 
-    args = parser.parse_args()
-
-    #
-    # Now, sanitize the inputs
-    #
-
-    # Port sanitization
-    if args.p:
-        if args.p > 65535 or args.p < 1024:
-            raise ValueError(255)
-    else:
-        args.p = 3000
-
-    # IP sanitization
-    if args.i:
-        try:
-            ipaddress.ip_address(args.i)
-        except ValueError:
-            raise ValueError(255)
-        except ZeroDivisionError:
-            raise ValueError(255)
-    else:
-        args.i = "127.0.0.1"
-
-    # Auth File
-    if args.s:
-        try:
-            with open(args.s, "w") as file:
-                file.close()
-        except FileNotFoundError:
-            raise ValueError(255)
-    else:
-        args.s = "bank.auth"
-
+    try:
+        if not (1024 <= args.p <= 65535): sys.exit(255)
+        ipaddress.ip_address(args.i)
+    except ValueError:
+        sys.exit(255)
 
     try:
         create_auth_file(args.s)
-    except FileExistsError:
-        print("auth file already exists", file=sys.stderr)
+    except OSError:                                  # exists, or bad directory
         sys.exit(255)
+    print("created", flush=True)
 
-    print("created")
     ctx = make_context(args.s, server=True)
+    serv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    serv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    serv.bind((args.i, args.p))
+    serv.listen(10)
 
-    # Set up socket
-    serv_sock = socket.socket(
-        socket.AF_INET,      # IPv4 Internet socket
-        socket.SOCK_STREAM,  # stream-oriented socket
-        proto=0              # choose the default protocol: TCP for AF_INET + SOCK_STREAM
-    )
-
-    # start listening
-    serv_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    serv_sock.bind((args.i, args.p))
-    serv_sock.listen(10) # argument determines max number of queued connections
-
-    # Main loop: accept a connection, receive, send
     while True:
-        # accept a new connection from the backlog queue
-        conn, client_addr = serv_sock.accept()
+        conn, _ = serv.accept()
         conn.settimeout(10)
-
         try:
-            client_sock = ctx.wrap_socket(conn, server_side=True)
+            client = ctx.wrap_socket(conn, server_side=True)
         except OSError:
             conn.close()
             continue
-
-        with client_sock:
+        with client:
             try:
-                data = client_sock.recv(2048)
-                text = data.decode("utf-8")
-                client_sock.sendall(data)
-                
-            except OSError:
-                pass
-
+                handle_request(client)
+            except Exception:
+                pass                                 # bad client: drop, keep serving
 
 if __name__ == "__main__":
     main()

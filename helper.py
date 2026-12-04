@@ -1,12 +1,12 @@
-import datetime, os, ssl, struct
+import datetime, os, ssl, struct, argparse, re, sys
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-def create_auth_file(path, file_name):
+def create_auth_file(path):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, file_name)])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "bank-auth")])
     now = datetime.datetime.now(datetime.timezone.utc)
     cert = (
         x509.CertificateBuilder()
@@ -56,3 +56,14 @@ def recv_msg(sock):
 
 def send_msg(sock, payload: bytes):
     sock.sendall(struct.pack("!I", len(payload)) + payload)
+
+def parse_amount(s):
+    """'10.50' -> 1050 (integer cents). Adjust the rules to match your spec."""
+    if not re.fullmatch(r"(0|[1-9][0-9]*)\.[0-9]{2}", s):
+        raise ValueError("bad amount")
+    whole, frac = s.split(".")
+    return int(whole) * 100 + int(frac)
+
+class EditedArgParser(argparse.ArgumentParser):   # add "import argparse" at the top
+    def error(self, message):
+        sys.exit(255)  
