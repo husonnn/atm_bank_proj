@@ -7,17 +7,13 @@ import sys
 import argparse
 import ipaddress
 import socket
-import cryptography as crypt
-from cryptography.hazmat.primitives import serialization
-from cryptography import x509
-from cryptography.x509.oid import NameOID
-from cryptography.hazmat.primitives import hashes
 import datetime
+import json
 from helper import create_auth_file, make_context
 from os import _exit as quit
-import sys, socket, ipaddress, os, json, hashlib, hmac
-from helper import (create_auth_file, make_context, send_msg, recv_msg,
-                    EditedArgParser)
+import hashlib
+import hmac
+from helper import create_auth_file, make_context, send_msg, recv_msg, EditedArgParser
 
 accounts = {}   # name -> {"hash": sha256 hex of card secret, "balance": int cents}
 
