@@ -15,7 +15,9 @@ import hashlib
 import hmac
 from helper import create_auth_file, make_context, send_msg, recv_msg, EditedArgParser
 
-accounts = {}   # name -> {"hash": sha256 hex of card secret, "balance": int cents}
+# name -> {"hash": sha256 hex of card secret, "balance": int cents}
+accounts = {}   
+
 
 def handle_request(sock):
     req = json.loads(recv_msg(sock))
@@ -30,7 +32,7 @@ def handle_request(sock):
 
     resp = {"ok": False}
     if op == "new":
-        if acct not in accounts:                    # (also enforce your spec's minimum balance)
+        if acct not in accounts:                
             accounts[acct] = {"hash": card_hash, "balance": amount}
             resp = {"ok": True, "account": acct, "initial_balance": amount}
     else:
@@ -62,7 +64,7 @@ def main():
 
     try:
         create_auth_file(args.s)
-    except OSError:                                  # exists, or bad directory
+    except OSError: # exists, or bad directory
         sys.exit(255)
     print("created", flush=True)
 
@@ -84,7 +86,7 @@ def main():
             try:
                 handle_request(client)
             except Exception:
-                pass                                 # bad client: drop, keep serving
+                pass              
 
 if __name__ == "__main__":
     main()

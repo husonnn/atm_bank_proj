@@ -36,7 +36,7 @@ def main():
         request = {"account": args.a}
 
         if args.n is not None:
-            if os.path.exists(args.c): sys.exit(255)       # don't overwrite a card
+            if os.path.exists(args.c): sys.exit(255)       
             secret = os.urandom(32).hex()
             request.update(op="new", amount=parse_amount(args.n), card=secret)
         else:
