@@ -1,5 +1,8 @@
 # ignore .key files
 *.key
 
-#
+# dont include .auth files
 *.auth
+
+# dont include pycache
+*.py[cod]
