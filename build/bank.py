@@ -21,7 +21,8 @@ accounts = {}
 
 def handle_request(sock):
     req = json.loads(recv_msg(sock))
-    if not isinstance(req, dict): raise ValueError
+    if not isinstance(req, dict): 
+        raise ValueError
     acct, op, card = req.get("account"), req.get("op"), req.get("card")
     if not isinstance(acct, str) or not isinstance(card, str) or len(card) != 64:
         raise ValueError
@@ -50,14 +51,15 @@ def handle_request(sock):
 
 def main():
     p = EditedArgParser()
-    p.add_argument("-p", type=int, default=3000)
-    p.add_argument("-i", default="127.0.0.1")
-    p.add_argument("-s", default="bank.auth")
-    p.add_argument("-c")
+    p.add_argument("-p", type=int, default=3000) # port
+    p.add_argument("-i", default="127.0.0.1") # ip
+    p.add_argument("-s", default="bank.auth") # auth file
+    p.add_argument("-c") # card file
     args = p.parse_args()
 
     try:
-        if not (1024 <= args.p <= 65535): sys.exit(255)
+        if not (1024 <= args.p <= 65535): 
+            sys.exit(255)
         ipaddress.ip_address(args.i)
     except ValueError:
         sys.exit(255)

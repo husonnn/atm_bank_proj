@@ -10,11 +10,13 @@ STRICT_AMOUNTS = False
 AMOUNT = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{2})" if STRICT_AMOUNTS
                     else r"(0|[1-9][0-9]*)(\.[0-9]{1,2})?")
 
-
+# make auth file
 def create_auth_file(path):
+    # key creation
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "bank-auth")])
     now = datetime.datetime.now(datetime.timezone.utc)
+    # create self signed cert
     cert = (
         x509.CertificateBuilder()
         .subject_name(name).issuer_name(name)
@@ -35,6 +37,7 @@ def create_auth_file(path):
             serialization.NoEncryption(),
         ))
 
+# tls
 def make_context(auth_path, server):
     proto = ssl.PROTOCOL_TLS_SERVER if server else ssl.PROTOCOL_TLS_CLIENT
     ctx = ssl.SSLContext(proto)
